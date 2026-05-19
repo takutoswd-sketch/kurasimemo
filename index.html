@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🏠 くらしメモ</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#d4621a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="くらしメモ">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #fdf4ec;
+    --card: #fffaf6;
+    --accent: #d4621a;
+    --accent-light: #fde8d8;
+    --accent2: #e07a5f;
+    --text: #1a1a1a;
+    --text-muted: #888;
+    --border: #edddd0;
+    --shadow: 0 2px 8px rgba(0,0,0,0.07);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 16px 16px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+
+  header h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.05em; }
+  header p { font-size: 0.72rem; opacity: 0.8; margin-top: 2px; }
+
+  .toolbar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  .btn {
+    border: none; border-radius: 20px; padding: 6px 14px;
+    font-size: 0.78rem; font-family: inherit; cursor: pointer;
+    font-weight: 500; transition: all 0.15s;
+  }
+  .btn-reset { background: rgba(255,255,255,0.2); color: #fff; }
+  .btn-reset:active { background: rgba(255,255,255,0.35); }
+  .btn-edit { background: #fff; color: var(--accent); }
+  .btn-edit.active { background: var(--accent2); color: #fff; }
+
+  .progress-bar {
+    height: 4px; background: rgba(255,255,255,0.2);
+    border-radius: 2px; margin-top: 10px; overflow: hidden;
+  }
+  .progress-fill { height: 100%; background: #fff; border-radius: 2px; transition: width 0.4s ease; }
+  .progress-label { font-size: 0.7rem; opacity: 0.85; margin-top: 3px; text-align: right; }
+
+  main { padding: 12px; max-width: 480px; margin: 0 auto; }
+
+  .edit-hint {
+    display: none; text-align: center; font-size: 0.75rem;
+    color: var(--text-muted); padding: 4px 0 10px;
+  }
+
+  .category {
+    margin-bottom: 16px; background: var(--card);
+    border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+  }
+
+  .category-header {
+    padding: 10px 14px; font-size: 0.82rem; font-weight: 700;
+    letter-spacing: 0.08em; color: var(--accent); background: var(--accent-light);
+    display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border);
+  }
+  .category-icon { font-size: 1rem; }
+  .cat-count { font-size: 0.72rem; color: var(--text-muted); font-weight: 400; margin-left: 4px; }
+  .category-check-all {
+    margin-left: auto; font-size: 0.7rem; color: var(--accent);
+    background: none; border: 1px solid var(--accent); border-radius: 10px;
+    padding: 2px 8px; cursor: pointer; font-family: inherit;
+  }
+
+  .item-list { list-style: none; }
+
+  .item {
+    display: flex; align-items: center; padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s, opacity 0.15s;
+    gap: 10px; cursor: pointer; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-left: 4px solid transparent;
+    background: var(--card); opacity: 0.4;
+  }
+  .item:last-child { border-bottom: none; }
+
+  .item.checked {
+    border-left: 4px solid var(--accent2);
+    background: #fff8f6; opacity: 1;
+  }
+
+  /* 編集モード時は全項目はっきり表示 */
+  .edit-mode .item {
+    opacity: 1 !important;
+    cursor: default;
+    background: var(--card) !important;
+    border-left: 4px solid transparent !important;
+  }
+  .edit-mode .item.checked {
+    background: #fff8f6 !important;
+    border-left: 4px solid var(--accent2) !important;
+  }
+  .edit-mode .item.dragging {
+    opacity: 0.35 !important;
+  }
+  .edit-mode .item.drag-over {
+    border-top: 3px solid var(--accent2);
+  }
+
+  .drag-handle {
+    display: none; color: #bbb; font-size: 1.1rem;
+    padding: 2px 4px; cursor: grab; touch-action: none; flex-shrink: 0;
+  }
+  .edit-mode .drag-handle { display: block; }
+
+  .checkbox {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; background: #fff;
+  }
+  .edit-mode .checkbox { display: none; }
+  .item.checked .checkbox { background: var(--accent2); border-color: var(--accent2); }
+  .checkmark { color: #fff; font-size: 13px; font-weight: 700; display: none; }
+  .item.checked .checkmark { display: block; }
+
+  .item-name {
+    font-size: 0.95rem; font-weight: 400; flex: 1;
+    color: var(--text-muted);
+  }
+  .item.checked .item-name { color: #3a2a22; font-weight: 700; }
+
+  .item-del {
+    display: none; width: 24px; height: 24px; border-radius: 50%;
+    background: #e57373; color: #fff; border: none;
+    font-size: 0.8rem; cursor: pointer; flex-shrink: 0;
+    align-items: center; justify-content: center; font-family: inherit;
+  }
+  .edit-mode .item-del { display: flex; }
+
+  .add-row {
+    display: none; padding: 8px 14px 10px; gap: 8px;
+    align-items: center; border-top: 1px solid var(--border);
+  }
+  .edit-mode .add-row { display: flex; }
+
+  .add-input {
+    flex: 1; border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 7px 10px; font-size: 0.88rem; font-family: inherit;
+    background: #fff; outline: none;
+  }
+  .add-input:focus { border-color: var(--accent); }
+
+  .add-btn {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 8px; padding: 7px 14px; font-size: 0.88rem;
+    font-family: inherit; cursor: pointer; font-weight: 600;
+  }
+
+  .done-banner {
+    display: none; text-align: center; padding: 18px; font-size: 1rem;
+    font-weight: 700; color: var(--accent); background: var(--accent-light);
+    border-radius: 12px; margin-bottom: 16px; box-shadow: var(--shadow);
+  }
+  .done-banner.show { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏠 くらしメモ</h1>
+  <p>チェック＝買いたい　未チェック＝在庫あり</p>
+  <div class="toolbar">
+    <button class="btn btn-reset" onclick="resetAll()">↺ チェックをリセット</button>
+    <button class="btn btn-edit" id="editBtn" onclick="toggleEdit()">✏ リストを編集</button>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-label" id="progressLabel"></div>
+</header>
+
+<main id="main">
+  <div class="done-banner" id="doneBanner">🏠 買い出しリスト完成！</div>
+  <p class="edit-hint" id="editHint">☰ をドラッグして並び替え　／　赤ボタンで削除</p>
+</main>
+
+<script>
+const CATEGORIES = [
+  {
+    name: '洗面・お風呂', icon: '🛁',
+    items: ['入浴剤','カミソリ','綿棒','歯ブラシ','歯磨き粉','バス用洗剤','ボディソープ','洗顔料','シャンプー','コンディショナー']
+  },
+  {
+    name: 'トイレ', icon: '🚽',
+    items: ['消臭剤','トイレットペーパー','トイレ洗剤','トイレブラシ替え']
+  },
+  {
+    name: '洗濯', icon: '👕',
+    items: ['漂白剤（衣類用）','柔軟剤','洗濯洗剤']
+  },
+  {
+    name: 'キッチン', icon: '🍳',
+    items: ['アルコールスプレー','アルミホイル','クエン酸','キッチンスポンジ','キッチンペーパー','重曹','食器用洗剤','ジップロック','ラップ','ポリ袋']
+  },
+  {
+    name: '衛生', icon: '💊',
+    items: ['ウェットティッシュ','コンタクトレンズ液','ティッシュ','ハンドソープ','マスク','生理用品']
+  },
+  {
+    name: '雑貨・その他', icon: '🗂',
+    items: ['アロマ・芳香剤','ゴミ袋5L','ゴミ袋15L','消臭剤（靴用）','使い捨てカイロ','制汗スプレー','テープ','ハンドクリーム','ペン','リップクリーム','虫除けスプレー']
+  }
+];
+
+const STORAGE_KEY = 'kurashi_memo_v2';
+let state = loadState();
+let editMode = false;
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  const data = {};
+  CATEGORIES.forEach(cat => {
+    data[cat.name] = { items: [...cat.items], checked: {} };
+  });
+  return data;
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function render() {
+  const main = document.getElementById('main');
+  main.querySelectorAll('.category').forEach(el => el.remove());
+
+  document.getElementById('editHint').style.display = editMode ? 'block' : 'none';
+
+  let total = 0, totalChecked = 0;
+
+  CATEGORIES.forEach(cat => {
+    if (!state[cat.name]) {
+      state[cat.name] = { items: [...cat.items], checked: {} };
+    }
+    const catData = state[cat.name];
+    const items = catData.items;
+    const checked = catData.checked;
+
+    const checkedCount = items.filter(i => checked[i]).length;
+    total += items.length;
+    totalChecked += checkedCount;
+
+    const div = document.createElement('div');
+    div.className = 'category' + (editMode ? ' edit-mode' : '');
+
+    // ヘッダー
+    const header = document.createElement('div');
+    header.className = 'category-header';
+    header.innerHTML = `<span class="category-icon">${cat.icon}</span>${cat.name}<span class="cat-count">${checkedCount}/${items.length}</span>`;
+
+    if (!editMode) {
+      const allBtn = document.createElement('button');
+      allBtn.className = 'category-check-all';
+      allBtn.textContent = items.length > 0 && checkedCount === items.length ? '全解除' : '全選択';
+      allBtn.onclick = (e) => {
+        e.stopPropagation();
+        const allChecked = items.every(i => checked[i]);
+        items.forEach(i => checked[i] = !allChecked);
+        saveState(); render();
+      };
+      header.appendChild(allBtn);
+    }
+    div.appendChild(header);
+
+    const ul = document.createElement('ul');
+    ul.className = 'item-list';
+
+    items.forEach((itemName, idx) => {
+      const li = document.createElement('li');
+      li.className = 'item' + (checked[itemName] ? ' checked' : '');
+      li.dataset.idx = idx;
+
+      // ドラッグハンドル
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '☰';
+
+      // チェックボックス
+      const cb = document.createElement('div');
+      cb.className = 'checkbox';
+      cb.innerHTML = '<span class="checkmark">✓</span>';
+
+      // 名前
+      const nameEl = document.createElement('span');
+      nameEl.className = 'item-name';
+      nameEl.textContent = itemName;
+
+      // 削除
+      const delBtn = document.createElement('button');
+      delBtn.className = 'item-del';
+      delBtn.textContent = '✕';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm(`「${itemName}」を削除しますか？`)) return;
+        catData.items.splice(idx, 1);
+        delete catData.checked[itemName];
+        saveState(); render();
+      };
+
+      li.appendChild(handle);
+      li.appendChild(cb);
+      li.appendChild(nameEl);
+      li.appendChild(delBtn);
+
+      // 通常モード：チェック切り替え
+      if (!editMode) {
+        const toggle = () => {
+          checked[itemName] = !checked[itemName];
+          saveState(); render();
+        };
+        cb.addEventListener('click', toggle);
+        nameEl.addEventListener('click', toggle);
+        li.addEventListener('click', e => { if (e.target === li) toggle(); });
+      }
+
+      // 編集モード：ドラッグ
+      if (editMode) {
+        // ---- マウス用 ----
+        li.setAttribute('draggable', true);
+        li.addEventListener('dragstart', e => {
+          li.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', idx);
+        });
+        li.addEventListener('dragend', () => {
+          li.classList.remove('dragging');
+          ul.querySelectorAll('.item').forEach(el => el.classList.remove('drag-over'));
+        });
+        li.addEventListener('dragover', e => {
+          e.preventDefault();
+          ul.querySelectorAll('.item').forEach(el => el.classList.remove('drag-over'));
+          li.classList.add('drag-over');
+        });
+        li.addEventListener('drop', e => {
+          e.preventDefault();
+          const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
+          const toIdx = idx;
+          if (fromIdx === toIdx) return;
+          const [moved] = catData.items.splice(fromIdx, 1);
+          catData.items.splice(toIdx, 0, moved);
+          saveState(); render();
+        });
+
+        // ---- タッチ用（ハンドルから開始）----
+        let startY, startIdx2, clone;
+
+        handle.addEventListener('touchstart', e => {
+          e.stopPropagation();
+          startIdx2 = idx;
+          startY = e.touches[0].clientY;
+          li.classList.add('dragging');
+
+          clone = li.cloneNode(true);
+          const rect = li.getBoundingClientRect();
+          clone.style.cssText = `
+            position:fixed; left:${rect.left}px; top:${rect.top}px;
+            width:${rect.width}px; opacity:0.9; z-index:9999;
+            pointer-events:none; background:#fff8f6; border-radius:8px;
+            box-shadow:0 6px 20px rgba(0,0,0,0.2); transition:none;
+          `;
+          document.body.appendChild(clone);
+        }, { passive: true });
+
+        handle.addEventListener('touchmove', e => {
+          e.preventDefault();
+          if (!clone) return;
+          const touch = e.touches[0];
+          const dy = touch.clientY - startY;
+          const rect = li.getBoundingClientRect();
+          clone.style.top = `${rect.top + dy}px`;
+
+          // ホバー中のターゲット
+          ul.querySelectorAll('.item').forEach(el => el.classList.remove('drag-over'));
+          const target = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetLi = target?.closest('li.item');
+          if (targetLi && targetLi !== li && targetLi.closest('ul') === ul) {
+            targetLi.classList.add('drag-over');
+          }
+        }, { passive: false });
+
+        handle.addEventListener('touchend', e => {
+          if (clone) { clone.remove(); clone = null; }
+          li.classList.remove('dragging');
+          ul.querySelectorAll('.item').forEach(el => el.classList.remove('drag-over'));
+
+          const touch = e.changedTouches[0];
+          const target = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetLi = target?.closest('li.item');
+          if (targetLi && targetLi !== li && targetLi.closest('ul') === ul) {
+            const toIdx2 = parseInt(targetLi.dataset.idx);
+            const [moved] = catData.items.splice(startIdx2, 1);
+            catData.items.splice(toIdx2, 0, moved);
+            saveState(); render();
+          }
+        });
+      }
+
+      ul.appendChild(li);
+    });
+
+    div.appendChild(ul);
+
+    // 追加フォーム
+    const addRow = document.createElement('div');
+    addRow.className = 'add-row';
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'add-input'; inp.placeholder = '新しい食材を追加...';
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-btn'; addBtn.textContent = '追加';
+
+    const doAdd = () => {
+      const val = inp.value.trim();
+      if (!val) return;
+      if (catData.items.includes(val)) { alert('すでにあります'); return; }
+      catData.items.push(val);
+      inp.value = '';
+      saveState(); render();
+    };
+    addBtn.addEventListener('click', doAdd);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+    addRow.appendChild(inp); addRow.appendChild(addBtn);
+    div.appendChild(addRow);
+
+    main.appendChild(div);
+  });
+
+  // 進捗
+  const pct = total > 0 ? (totalChecked / total * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `買いたいもの ${totalChecked} 品 / 全 ${total} 品`;
+  document.getElementById('doneBanner').classList.toggle('show', total > 0 && totalChecked === total);
+}
+
+function resetAll() {
+  if (!confirm('全てのチェックをリセットしますか？')) return;
+  Object.values(state).forEach(cat => cat.checked = {});
+  saveState(); render();
+}
+
+function toggleEdit() {
+  editMode = !editMode;
+  const btn = document.getElementById('editBtn');
+  btn.textContent = editMode ? '✔ 編集完了' : '✏ リストを編集';
+  btn.classList.toggle('active', editMode);
+  render();
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
